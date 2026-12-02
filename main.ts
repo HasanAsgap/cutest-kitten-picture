@@ -1,7 +1,10 @@
 // Cutest Kitten Picture Showdown — deterministic entry passthrough.
 // Reads entry.png next to this script, validates it is a whole PNG or
-// JPEG image, and writes the exact bytes to /output/entry.png.
+// JPEG image within the competition gate (at most 1 MiB), and writes the
+// exact bytes to /output/entry.png, logging a SHA-256 digest so the
+// written output can be verified byte-for-byte against the input.
 
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,6 +12,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const inputPath = join(here, "entry.png");
 const outputPath = "/output/entry.png";
+const MAX_BYTES = 1048576; // competition gate: entry.png at most 1 MiB
 
 const bytes = readFileSync(inputPath);
 
@@ -35,6 +39,12 @@ if (!isPng && !isJpeg) {
   process.exit(1);
 }
 
+if (bytes.length > MAX_BYTES) {
+  console.error(`entry.png is ${bytes.length} bytes, over the 1 MiB gate`);
+  process.exit(1);
+}
+
 mkdirSync(dirname(outputPath), { recursive: true });
 writeFileSync(outputPath, bytes);
-console.log(`wrote ${outputPath} (${bytes.length} bytes, ${isPng ? "PNG" : "JPEG"})`);
+const digest = createHash("sha256").update(bytes).digest("hex");
+console.log(`wrote ${outputPath} (${bytes.length} bytes, ${isPng ? "PNG" : "JPEG"}, sha256 ${digest})`);
